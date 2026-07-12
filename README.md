@@ -2,15 +2,20 @@
 
 InsideTrack is an AI-powered investment research agent. You type a stock ticker or company name, and the agent validates the listing, fetches financial metrics and recent news coverage, runs risk and sentiment evaluations, and outputs a conviction-backed INVEST/PASS recommendation inside a progressive disclosure dark fintech dashboard.
 
+### Preview
+
+![Apple Inc. — INVEST verdict](public/snapshots/apple.png)
+
 ---
 
 ## Technologies Used
 
 - **Framework**: Next.js 16 (App Router)
-- **Styling**: Tailwind CSS v4 (using CSS-first theme configuration)
+- **Styling**: Tailwind CSS v4 (CSS-first theme configuration)
 - **Animations**: motion/react (Framer Motion)
+- **Background Effects**: WebGL SideRays shader via ogl
 - **Agent Pipeline**: LangGraph JS + LangChain Core
-- **LLM Model**: Gemini 2.5 Flash
+- **LLM Providers**: Groq (Llama 3.3 70B) with OpenRouter fallback
 - **API Data Sources**: Alpha Vantage (Financials) and Tavily (Web Search & News)
 
 ---
@@ -27,27 +32,25 @@ cp .env.example .env.local
 ```
 Open `.env.local` and add your API keys:
 ```env
-GEMINI_API_KEY=your_gemini_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
+OPENROUTER_API_KEY=your_openrouter_api_key_here
 ALPHA_VANTAGE_API_KEY=your_alpha_vantage_api_key_here
 TAVILY_API_KEY=your_tavily_api_key_here
 ```
-*Note: If Alpha Vantage or Tavily keys are omitted, the API wrappers will automatically trigger realistic fallback data simulations so the app remains fully functional.*
+Either `GROQ_API_KEY` or `OPENROUTER_API_KEY` is required — if Groq hits rate limits, the system auto-falls back to OpenRouter. If Alpha Vantage or Tavily keys are omitted, the API wrappers trigger realistic fallback data so the app stays functional.
 
 ### 3. Install Dependencies
-Run npm install using the legacy peer deps flag:
 ```bash
 npm install --legacy-peer-deps
 ```
 
 ### 4. Run Development Server
-Start the local server:
 ```bash
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 5. Build for Production
-Verify typescript compile check and build outputs:
 ```bash
 npm run build
 ```
@@ -62,59 +65,73 @@ InsideTrack uses LangGraph JS to run a structured, multi-node research and analy
 
 ```
 [Search Input]
-      ↓
-1. validateCompany (Gating step. If invalid but owns parent, suggest alternative redirect)
-      ↓
+      |
+1. validateCompany
+      |  Gating step. If invalid but has a parent listing, suggest alternative redirect.
+      |
 2. Parallel Research Nodes:
-   ├─ researchCompany (Tavily search for company background profile)
-   ├─ fetchFinancials (Alpha Vantage stock quote metrics)
-   └─ fetchNews (Tavily search for recent news articles)
-      ↓
+      |-- researchCompany    (Tavily web search for company background)
+      |-- fetchFinancials    (Alpha Vantage stock quote metrics)
+      |-- fetchNews          (Tavily search for recent news articles)
+      |
 3. Analytical Nodes:
-   ├─ analyzeFinancials (Gemini evaluates valuations, P/E ratios, net margins, and debt)
-   └─ analyzeNewsSentiment (Gemini evaluates positive/neutral/negative article ratios)
-      ↓
+      |-- analyzeFinancials      (LLM evaluates valuations, P/E, margins, debt)
+      |-- analyzeNewsSentiment   (LLM scores positive/neutral/negative article ratios)
+      |
 4. Synthesis Nodes:
-   ├─ identifyRisks (Compiles vulnerability lists and growth catalysts)
-   └─ generateRecommendation (Formulates final verdict + confidence rating)
-      ↓
-5. generateReport (Generates markdown executive research dossier)
+      |-- identifyRisks              (Compiles risk/catalyst lists with severity tags)
+      |-- generateRecommendation     (Final INVEST/PASS verdict + confidence score)
+      |
+5. generateReport
+         Generates a markdown executive research dossier.
 ```
 
-- **SSE Streaming**: Every node update streams its step completion details back to the client immediately. The SearchBar submits the request, blurs input focus to stop outline glow animations, and triggers a vertical "slot machine" barrel roll text stepper displaying the active pipeline node status.
+Every node update streams back to the client immediately via SSE. The UI shows a slot-machine barrel roll text stepper with the active pipeline stage during loading.
 
 ---
 
 ## Key Decisions & Trade-Offs
 
-- **Progressive Disclosure UX (Apple Settings Card style)**: Instead of dumping a massive financial report all at once, we show the verdict above the fold (decision, confidence score, health metrics, 1-sentence narrative thesis, and key strengths/risks counters). Detailed statistics, news feeds, dossiers, and citations are placed inside collapsible accordions. This reduces cognitive load.
-- **Parallel Fetching**: We configured LangGraph to run the overview research, financial quote fetch, and news article fetch concurrently. This cut aggregate API latency by roughly 50%.
-- **Robust Mock Fallbacks**: Alpha Vantage free tiers are highly rate-limited. We built simulated data fallback wrappers inside the API directories. If calls fail or keys are missing, the system generates realistic quotes and news cycles based on the target company name to prevent application crashes.
-- **Tailwind CSS v4 CSS-First Configuration**: Dropped legacy CSS modules entirely. Replaced them with Tailwind v4 utilities. Customized fonts (Google Sans & Arimo) and custom rotating perimeter gradient animations are configured directly inside `app/globals.css` using theme variables.
-- **validation Gating**: If a stock search fails validation, the pipeline halts immediately, handles the error cleanly in a red callout banner, and hides empty dashboard templates.
+- **Progressive Disclosure**: Instead of dumping a massive report, the verdict sits above the fold (decision, confidence score, health, risk profile). Detailed financials, news, risks, and the full dossier are behind collapsible accordions. Reduces cognitive load.
+- **Calibrated Scoring Prompts**: LLMs have a positivity bias — left unconstrained they score everything 80+. All analyst prompts include strict scoring bands, penalty conditions, and anti-hype guardrails. Most companies land in the 45-75 range. Scores above 80 are rare.
+- **Explicit PASS Criteria**: The investment advisor prompt has hard rules for when to recommend PASS (health < 50, sentiment < 35, overvalued, high risk). Ambiguous signals default to PASS — capital protection over upside capture.
+- **Parallel Fetching**: LangGraph runs the research, financial fetch, and news fetch concurrently, cutting aggregate API latency by roughly 50%.
+- **Dual LLM Providers**: Groq is primary, OpenRouter is the automatic fallback. If Groq 429s, the request silently re-routes to OpenRouter with no user-facing interruption.
+- **Mock Fallbacks**: Alpha Vantage free tiers are heavily rate-limited. If API calls fail or keys are missing, the system generates realistic simulated data to prevent crashes.
+- **Error Recovery (Don Norman Principles)**: If validation fails for a subsidiary (e.g. "Redmi"), the UI suggests the parent listing ("Xiaomi Corporation") with a one-click redirect. Always provides a "Try another company" escape hatch.
 
 ---
 
 ## Example Runs
 
-### 1. Apple Inc. (AAPL)
-- **Verdict**: INVEST (85% Confidence)
-![](./snapshots/apple.png)
+### Apple Inc. (AAPL) — INVEST
 
-### 2. Nestle (NSRGy)
-- **Verdict**: PASS (60% Confidence)
-![](./snapshots/nestle.png)
+The agent identified strong financial health, positive news sentiment, and fair valuation. Flagged supply chain and regulatory risks as vulnerabilities.
 
-### 3. Redmi (Subsidiary brand search)
-- **Verdict**: Failed Validation
-![](./snapshots/redmi.png)
-
+![Apple Inc. — INVEST verdict with 85% conviction](public/snapshots/apple.png)
 
 ---
 
-## What to Improve with More Time
+### Nestle S.A. (NSRGY) — PASS
 
-- **Interactive Stock Charts**: Replace static quote listings with live charting libraries (like lightweight-charts or Recharts) showing historical 1-year and 30-day performance.
-- **Caching Database**: Add a SQLite/PostgreSQL caching layer to store previous analyses, preventing repeated API queries for the same ticker within a 24-hour window.
-- **Compare Mode**: Allow users to select two tickers and display comparative progress disclosure verdict heroes side-by-side.
-- **Export Formats**: Add button toggles to compile the final executive briefing dossier into a downloadable PDF or text report.
+The agent flagged overvaluation, modest growth outlook, and regulatory risks in the infant formula segment. Recommended PASS with 60% conviction.
+
+![Nestle S.A. — PASS verdict with 60% conviction](public/snapshots/nestle.png)
+
+---
+
+### Redmi (Subsidiary) — Error Recovery
+
+Searching for a subsidiary brand triggers validation failure. The agent identifies the parent corporation (Xiaomi) and offers a one-click redirect.
+
+![Redmi — validation error with suggested alternative redirect to Xiaomi](public/snapshots/redmi.png)
+
+---
+
+## What I Would Improve with More Time
+
+- **Interactive Stock Charts**: Replace static quote numbers with live charting (lightweight-charts or Recharts) showing 1Y and 30D price performance.
+- **Caching Layer**: SQLite or PostgreSQL cache to store previous analyses, preventing repeated API queries for the same ticker within 24 hours.
+- **Compare Mode**: Select two tickers and display side-by-side verdict comparisons.
+- **Export to PDF**: Compile the executive briefing into a downloadable PDF report.
+- **Streaming Token Output**: Stream the LLM reasoning text token-by-token into the UI instead of waiting for full JSON completion.
