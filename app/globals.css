@@ -1,49 +1,121 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@import url('https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Google Sans', 'Arimo', sans-serif;
+  --font-arimo: 'Arimo', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  
+  --color-zinc-950: #09090b;
+  --color-zinc-900: #121214;
+  --color-zinc-800: #1a1a1e;
+  --color-zinc-700: #26262b;
+  
+  --color-green-accent: #22c55e;
+  --color-lime-accent: #84cc16;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
-}
-
+/* Custom base resets */
 html,
 body {
-  max-width: 100vw;
+  background-color: #09090b;
+  color: #fafafa;
+  font-family: var(--font-sans);
+  min-height: 100vh;
   overflow-x: hidden;
-}
-
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+/* Custom Scrollbar - Monotonic Style */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+::-webkit-scrollbar-track {
+  background: #09090b;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Subtle Layered Card Effect - Playing with opacity instead of borders */
+.layered-card {
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: 0 12px 50px -8px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.01);
+  border-radius: 16px;
+  transition: background 300ms ease, transform 300ms ease, box-shadow 300ms ease;
+}
+
+/* Perimeter outline border animation */
+@keyframes rotate-border {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
+
+.animated-search-container {
+  position: relative;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: transparent;
+  padding: 1px; /* border size */
+  transition: all 300ms ease;
+}
+
+/* Idle state: subtle bottom border, no green-lime gradient */
+.animated-search-container::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: opacity 300ms ease;
+}
+
+/* Active focus state: Full perimeter clockwise rotating border */
+.animated-search-container.focused {
+  padding: 1.5px;
+}
+
+.animated-search-container.focused::after {
+  opacity: 0; /* Hide static bottom border line */
+}
+
+.animated-search-container-inner-border {
+  display: none;
+}
+
+.animated-search-container.focused .animated-search-container-inner-border {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150%;
+  height: 350%;
+  background: conic-gradient(from 0deg, transparent 40%, #22c55e 70%, #84cc16 100%);
+  animation: rotate-border 2s linear infinite;
+  z-index: 0;
+}
+
+.search-form-inner {
+  position: relative;
+  z-index: 10;
+  background: #121214;
+  border-radius: 9999px;
+}
+
